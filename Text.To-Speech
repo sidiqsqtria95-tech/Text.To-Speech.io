@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gemini 3.8 Flash TTS</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 600px; margin: 2rem auto; padding: 0 1rem; }
+    label { display: block; margin-top: 1rem; font-weight: 600; }
+    input, select, textarea, button { width: 100%; padding: 0.6rem; margin-top: 0.3rem; box-sizing: border-box; }
+    textarea { height: 120px; }
+    button { margin-top: 1rem; background: #1a73e8; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; }
+    button:disabled { background: #9aa0a6; }
+    audio { width: 100%; margin-top: 1rem; }
+    #status { margin-top: 0.75rem; font-size: 0.9rem; color: #555; }
+    #downloadLink { display: none; margin-top: 0.5rem; text-align: center; }
+  </style>
+</head>
+<body>
+  <h2>Gemini 3.8 Flash TTS</h2>
+
+  <label>API Key (Google AI Studio)</label>
+  <input type="password" id="apiKey" placeholder="Masukkan GEMINI_API_KEY kamu" />
+
+  <label>Pilih Suara</label>
+  <select id="voice">
+    <option value="Kore">Kore (Female)</option>
+    <option value="Puck">Puck (Male)</option>
+    <option value="Charon">Charon (Male)</option>
+    <option value="Aoede">Aoede (Female)</option>
+    <option value="Zephyr">Zephyr (Female)</option>
+    <option value="Fenrir">Fenrir (Male)</option>
+  </select>
+
+  <label>Gaya Bicara / Emosi (opsional)</label>
+  <input type="text" id="style" value="friendly, natural, conversational Indonesian" />
+
+  <label>Teks Narasi</label>
+  <textarea id="text" placeholder="Ketik teks di sini...">Halo! Ini adalah contoh suara dari Gemini 3.8 Flash TTS yang dipasang langsung di halaman HTML.</textarea>
+
+  <button id="btnGenerate">Generate Suara</button>
+  <div id="status"></div>
+
+  <audio id="player" controls></audio>
+  <a id="downloadLink" download="hasil-tts.wav">Download WAV</a>
+
+  <script>
+    const btn = document.getElementById('btnGenerate');
+    const statusEl = document.getElementById('status');
+    const player = document.getElementById('player');
+    const downloadLink = document.getElementById('downloadLink');
+
+    btn.addEventListener('click', async () => {
+      const apiKey = document.getElementById('apiKey').value.trim();
+      const voice = document.getElementById('voice').value;
+      const style = document.getElementById('style').value.trim();
+      const text = document.getElementById('text').value.trim();
+
+      if (!apiKey || !text) {
+        statusEl.textContent = 'API Key dan teks wajib diisi.';
+        return;
+      }
+
+      btn.disabled = true;
+      statusEl.textContent = 'Sedang membuat audio...';
+      downloadLink.style.display = 'none';
+
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/interactions?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              model: 'gemini-3.8-flash-tts',
+              input: [{
+                type: 'user_input',
+                content: [{
+                  type: 'text',
+                  text: text,
+                  annotations: [{
+                    type: 'speech_metadata',
+                    style: style
+                  }]
+                }]
+              }],
+              response_format: { type: 'audio' },
+              generation_config: {
+                speech_config: [{ voice: voice }]
+              }
+            })
+          }
+        );
+
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error?.message || `HTTP ${res.status}`);
+        }
+
+        // Ambil base64 audio dari response Interactions API
+        const base64Audio =
+          data.output_audio?.data ||
+          data.steps?.flatMap(s => s.content || []).find(c => c.data)?.data;
+
+        if (!base64Audio) {
+          throw new Error('Response tidak berisi data audio.');
+        }
+
+        const audioUrl = `data:audio/wav;base64,${base64Audio}`;
+        player.src = audioUrl;
+        player.play();
+
+        downloadLink.href = audioUrl;
+        downloadLink.style.display = 'block';
+        statusEl.textContent = 'Berhasil!';
+      } catch (err) {
+        statusEl.textContent = 'Error: ' + err.message;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
